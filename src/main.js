@@ -1,4 +1,17 @@
 import * as THREE from 'three';
+// =====================================================
+// DEVICE
+// =====================================================
+
+const isMobile =
+    /Android|iPhone|iPad|iPod/i.test(
+        navigator.userAgent
+    );
+
+console.log(
+    'Device:',
+    isMobile ? 'Mobile' : 'Desktop'
+);
 
 import {
     OrbitControls
@@ -55,6 +68,8 @@ let meshByGuid = {};
 
 let bimMeshes = [];
 
+let clickableMeshes = [];
+
 let currentStorey = 'ALL';
 
 
@@ -104,10 +119,12 @@ const renderer =
 
 
 renderer.setPixelRatio(
-    Math.min(
-        window.devicePixelRatio,
-        2
-    )
+    isMobile
+        ? 1
+        : Math.min(
+            window.devicePixelRatio,
+            2
+        )
 );
 
 renderer.setSize(
@@ -140,7 +157,7 @@ renderer.toneMappingExposure =
 // =====================================================
 
 renderer.shadowMap.enabled =
-    true;
+    !isMobile;
 
 renderer.shadowMap.type =
     THREE.PCFSoftShadowMap;
@@ -238,7 +255,7 @@ const hemiLight =
     new THREE.HemisphereLight(
         0xcfe8ff,
         0x53606b,
-        2.2
+        isMobile ? 1.5 : 2.2
     );
 
 scene.add(
@@ -250,7 +267,7 @@ scene.add(
 const sunLight =
     new THREE.DirectionalLight(
         0xfff4df,
-        4.0
+        isMobile ? 2.5 : 4.0
     );
 
 sunLight.position.set(
@@ -260,7 +277,7 @@ sunLight.position.set(
 );
 
 sunLight.castShadow =
-    true;
+    !isMobile;
 
 
 // 阴影质量
@@ -300,7 +317,7 @@ scene.add(
 const fillLight =
     new THREE.DirectionalLight(
         0xbfdcff,
-        1.0
+        isMobile ? 0.6 : 1.0
     );
 
 fillLight.position.set(
@@ -416,6 +433,19 @@ function createSky() {
 // =====================================================
 
 async function loadEnvironment() {
+
+    // 手机端暂时跳过 HDR
+    // 防止 iPhone 在加载大型环境纹理时增加 GPU / 内存压力
+
+    if (isMobile) {
+
+        console.log(
+            'Mobile device: skip HDR'
+        );
+
+        return;
+
+    }
 
     console.log(
         'Loading HDR environment...'
@@ -2974,32 +3004,19 @@ window.addEventListener(
         }
 
 
-        const meshes = [];
 
 
-        model.traverse(
-            object => {
+        const visibleMeshes =
+    clickableMeshes.filter(
+        object =>
+            object.visible
+    );
 
-                if (
-                    object.isMesh &&
-                    object.visible
-                ) {
-
-                    meshes.push(
-                        object
-                    );
-
-                }
-
-            }
-        );
-
-
-        const hits =
-            raycaster.intersectObjects(
-                meshes,
-                false
-            );
+const hits =
+    raycaster.intersectObjects(
+        visibleMeshes,
+        false
+    );
 
 
         if (
@@ -3276,18 +3293,21 @@ function loadModel() {
 
 
             model.traverse(
-                object => {
+    object => {
 
-                    if (
-                        !object.isMesh
-                    ) {
+        if (
+            !object.isMesh
+        ) {
 
-                        return;
+            return;
 
-                    }
+        }
 
+        meshCount++;
 
-                    meshCount++;
+        clickableMeshes.push(
+            object
+        );
 
 
                     const uuid =
